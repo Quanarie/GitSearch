@@ -24,7 +24,6 @@ dependencies {
 	
 	testImplementation("org.springframework.boot:spring-boot-starter-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-restclient-test")
-	testImplementation("org.springframework.boot:spring-boot-resttestclient")
 	testImplementation("org.wiremock:wiremock-standalone:3.9.1")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }

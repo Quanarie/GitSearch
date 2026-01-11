@@ -5,36 +5,30 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@AutoConfigureTestRestTemplate
 class GitsearchIntegrationTest {
 
-    private int WIREMOCK_PORT = 8090;
-    private String USERNAME = "octocat";
+    private static final int WIREMOCK_PORT = 8090;
+    private static final String USERNAME = "octocat";
 
     private WireMockServer wireMockServer;
     @Autowired
     private GitsearchService gitsearchService;
-    @Autowired
-    private TestRestTemplate restTemplate;
 
     @DynamicPropertySource
     static void configureProperties(DynamicPropertyRegistry registry) {
-        registry.add("gitsearch.api.base-url", () -> "test-url");
+        registry.add("gitsearch.api.base-url", () -> String.format("http://localhost:%d", WIREMOCK_PORT));
     }
 
     @BeforeEach
@@ -72,7 +66,7 @@ class GitsearchIntegrationTest {
                                 """)));
 
         // --- WHEN ---
-        List<RepositoryResponse> response = gitsearchService.getUserRepositories("octocat");
+        List<RepositoryResponse> response = gitsearchService.getUserRepositories(USERNAME);
 
         // --- THEN ---
         assertThat(response).isNotNull().hasSize(1);
@@ -100,14 +94,10 @@ class GitsearchIntegrationTest {
                         .withHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)
                         .withBody("{\"message\": \"Not Found\"}")));
 
-        // --- WHEN ---
-        ResponseEntity<String> response = restTemplate.getForEntity(
-                "repos/" + USERNAME,
-                String.class);
-
-        // --- THEN ---
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(response.getBody()).contains("\"status\":404");
-        assertThat(response.getBody()).contains("\"message\"");
+        // --- WHEN & THEN ---
+        NotFoundException ex = assertThrows(NotFoundException.class,
+                () -> gitsearchService.getUserRepositories(USERNAME));
+        assertThat(ex.status()).isEqualTo(404);
+        assertThat(ex.message()).isNotBlank();
     }
 }

@@ -20,20 +20,24 @@ class GitsearchClient {
         .build();
   }
 
-  List<GithubRepo> getUserRepositories(String username) {
-    return restClient.get()
-        .uri("/users/{username}/repos", username)
-        .retrieve()
-        .body(new ParameterizedTypeReference<>() {
-        });
+  List<GithubRepo> getUserRepositories(String username) throws NotFoundException {
+    return get("/users/{username}/repos", new ParameterizedTypeReference<List<GithubRepo>>() {
+    }, username);
   }
 
-  List<GithubBranch> getRepositoryBranches(String owner, String repoName) {
+  List<GithubBranch> getRepositoryBranches(String owner, String repoName) throws NotFoundException {
+    return get("/repos/{owner}/{repo}/branches", new ParameterizedTypeReference<List<GithubBranch>>() {
+    }, owner, repoName);
+  }
+
+  private <T> T get(String uri, ParameterizedTypeReference<T> typeRef, Object... uriVars) throws NotFoundException {
     return restClient.get()
-        .uri("/repos/{owner}/{repo}/branches", owner, repoName)
+        .uri(uri, uriVars)
         .retrieve()
-        .body(new ParameterizedTypeReference<>() {
-        });
+        .onStatus(s -> s.value() == 404, (req, res) -> {
+          throw new NotFoundException(404, "Resource not found");
+        })
+        .body(typeRef);
   }
 
 }

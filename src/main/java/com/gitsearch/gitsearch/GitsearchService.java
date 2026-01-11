@@ -1,7 +1,6 @@
 package com.gitsearch.gitsearch;
 
 import org.springframework.stereotype.Service;
-
 import java.util.List;
 
 @Service
@@ -13,7 +12,7 @@ class GitsearchService {
     this.gitsearchClient = gitsearchClient;
   }
 
-  List<RepositoryResponse> getUserRepositories(String username) {
+  List<RepositoryResponse> getUserRepositories(String username) throws NotFoundException {
     return gitsearchClient.getUserRepositories(username).stream()
         .filter(repo -> !repo.fork())
         .map(repo -> {
