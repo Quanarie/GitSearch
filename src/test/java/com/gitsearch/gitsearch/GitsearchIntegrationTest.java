@@ -1,6 +1,7 @@
 package com.gitsearch.gitsearch;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
+import org.apache.commons.lang3.time.StopWatch;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,44 +43,61 @@ class GitsearchIntegrationTest {
         }
     }
 
+    void stubGetWithDelay(String url, String body) {
+        stubFor(get(urlPathEqualTo(url))
+                .willReturn(aResponse()
+                        .withFixedDelay(1000)
+                        .withHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)
+                        .withBody(body)));
+    }
+
     @Test
     void shouldReturnRepositoriesWithBranchesForValidUser() {
         // --- GIVEN ---
-        stubFor(get(urlPathEqualTo("/users/" + USERNAME + "/repos"))
-                .willReturn(aResponse()
-                        .withHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)
-                        .withBody("""
-                                [
-                                    {"name": "Hello-World", "owner": {"login": "octocat"}, "fork": false},
-                                    {"name": "Forked-Repo", "owner": {"login": "octocat"}, "fork": true}
-                                ]
-                                """)));
-
-        stubFor(get(urlPathEqualTo("/repos/" + USERNAME + "/Hello-World/branches"))
-                .willReturn(aResponse()
-                        .withHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)
-                        .withBody("""
-                                [
-                                    {"name": "main", "commit": {"sha": "12345sha"}}
-                                ]
-                                """)));
+        stubGetWithDelay("/users/" + USERNAME + "/repos", """
+                [
+                    {"name": "Hello-World", "owner": {"login": "octocat"}, "fork": false},
+                    {"name": "Awesome-Repo", "owner": {"login": "octocat"}, "fork": false},
+                    {"name": "Forked-Repo", "owner": {"login": "octocat"}, "fork": true}
+                ]""");
+        stubGetWithDelay("/repos/" + USERNAME + "/Hello-World/branches", """
+                [
+                    {"name": "main", "commit": {"sha": "12345sha"}}
+                ]
+                """);
+        stubGetWithDelay("/repos/" + USERNAME + "/Awesome-Repo/branches", """
+                [
+                    {"name": "develop", "commit": {"sha": "67890sha"}},
+                    {"name": "feature/new", "commit": {"sha": "abcdefsha"}}
+                ]
+                """);
 
         // --- WHEN ---
+        StopWatch stopWatch = StopWatch.createStarted();
         ResponseEntity<List<RepositoryResponse>> response = gitsearchController.listUserRepositories(USERNAME);
+        stopWatch.stop();
 
         // --- THEN ---
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody()).isNotNull().hasSize(1);
-        RepositoryResponse actualRepo = response.getBody().get(0);
-        assertThat(actualRepo.repositoryName()).isEqualTo("Hello-World");
-        assertThat(actualRepo.ownerLogin()).isEqualTo(USERNAME);
-        assertThat(actualRepo.branches())
-                .hasSize(1)
-                .first()
-                .satisfies(branch -> {
-                    assertThat(branch.name()).isEqualTo("main");
-                    assertThat(branch.lastCommitSha()).isEqualTo("12345sha");
-                });
+        assertThat(response.getBody()).isNotNull().hasSize(2);
+
+        verify(3, getRequestedFor(urlMatching(".*")));
+        assertThat(stopWatch.getTime()).isGreaterThanOrEqualTo(2000L).isLessThan(3000L);
+
+        RepositoryResponse helloWorld = response.getBody().stream()
+                .filter(r -> r.repositoryName().equals("Hello-World"))
+                .findFirst()
+                .orElseThrow();
+        assertThat(helloWorld.ownerLogin()).isEqualTo(USERNAME);
+        assertThat(helloWorld.branches()).hasSize(1);
+        assertThat(helloWorld.branches().get(0).name()).isEqualTo("main");
+
+        RepositoryResponse awesomeRepo = response.getBody().stream()
+                .filter(r -> r.repositoryName().equals("Awesome-Repo"))
+                .findFirst()
+                .orElseThrow();
+        assertThat(awesomeRepo.branches()).hasSize(2);
+
         assertThat(response.getBody())
                 .extracting(RepositoryResponse::repositoryName)
                 .doesNotContain("Forked-Repo");

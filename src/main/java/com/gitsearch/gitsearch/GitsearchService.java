@@ -15,6 +15,7 @@ class GitsearchService {
   List<RepositoryResponse> getUserRepositories(String username) throws NotFoundException {
     return gitsearchClient.getUserRepositories(username).stream()
         .filter(repo -> !repo.fork())
+        .parallel()
         .map(repo -> {
           List<GithubBranch> branches = gitsearchClient.getRepositoryBranches(repo.owner().login(), repo.name());
           return new RepositoryResponse(
