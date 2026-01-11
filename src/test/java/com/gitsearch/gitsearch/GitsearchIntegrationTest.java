@@ -6,41 +6,40 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.http.ResponseEntity;
+import org.springframework.test.context.ActiveProfiles;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
 
+@ActiveProfiles("test")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class GitsearchIntegrationTest {
 
-    private static final int WIREMOCK_PORT = 8090;
     private static final String USERNAME = "octocat";
+    private static final String WMHOST = "localhost";
+    private static final int WMPORT = 8090;
 
     private WireMockServer wireMockServer;
     @Autowired
-    private GitsearchService gitsearchService;
-
-    @DynamicPropertySource
-    static void configureProperties(DynamicPropertyRegistry registry) {
-        registry.add("gitsearch.api.base-url", () -> String.format("http://localhost:%d", WIREMOCK_PORT));
-    }
+    private GitsearchController gitsearchController;
 
     @BeforeEach
     void setup() {
-        wireMockServer = new WireMockServer(WIREMOCK_PORT);
+        wireMockServer = new WireMockServer(WMPORT);
         wireMockServer.start();
-        configureFor("localhost", WIREMOCK_PORT);
+        configureFor(WMHOST, WMPORT);
     }
 
     @AfterEach
     void tearDown() {
-        wireMockServer.stop();
+        if (wireMockServer != null) {
+            wireMockServer.stop();
+        }
     }
 
     @Test
@@ -66,13 +65,14 @@ class GitsearchIntegrationTest {
                                 """)));
 
         // --- WHEN ---
-        List<RepositoryResponse> response = gitsearchService.getUserRepositories(USERNAME);
+        ResponseEntity<List<RepositoryResponse>> response = gitsearchController.listUserRepositories(USERNAME);
 
         // --- THEN ---
-        assertThat(response).isNotNull().hasSize(1);
-        RepositoryResponse actualRepo = response.get(0);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isNotNull().hasSize(1);
+        RepositoryResponse actualRepo = response.getBody().get(0);
         assertThat(actualRepo.repositoryName()).isEqualTo("Hello-World");
-        assertThat(actualRepo.ownerLogin()).isEqualTo("octocat");
+        assertThat(actualRepo.ownerLogin()).isEqualTo(USERNAME);
         assertThat(actualRepo.branches())
                 .hasSize(1)
                 .first()
@@ -80,7 +80,7 @@ class GitsearchIntegrationTest {
                     assertThat(branch.name()).isEqualTo("main");
                     assertThat(branch.lastCommitSha()).isEqualTo("12345sha");
                 });
-        assertThat(response)
+        assertThat(response.getBody())
                 .extracting(RepositoryResponse::repositoryName)
                 .doesNotContain("Forked-Repo");
     }
@@ -95,9 +95,12 @@ class GitsearchIntegrationTest {
                         .withBody("{\"message\": \"Not Found\"}")));
 
         // --- WHEN & THEN ---
-        NotFoundException ex = assertThrows(NotFoundException.class,
-                () -> gitsearchService.getUserRepositories(USERNAME));
-        assertThat(ex.status()).isEqualTo(404);
-        assertThat(ex.message()).isNotBlank();
+        try {
+            gitsearchController.listUserRepositories(USERNAME);
+            throw new AssertionError("Expected NotFoundException to be thrown");
+        } catch (NotFoundException ex) {
+            assertThat(ex.status()).isEqualTo(404);
+            assertThat(ex.message()).isNotBlank();
+        }
     }
 }

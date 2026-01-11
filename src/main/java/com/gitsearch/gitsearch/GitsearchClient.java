@@ -12,7 +12,7 @@ class GitsearchClient {
 
   private final RestClient restClient;
 
-  GitsearchClient(@Value("${gitsearch.api.base-url:https://api.github.com}") String apiUrl) {
+  GitsearchClient(@Value("${github.api.base-url}") String apiUrl) {
     this.restClient = RestClient.builder()
         .baseUrl(apiUrl)
         .defaultHeader("Accept", "application/json")

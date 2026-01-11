@@ -2,12 +2,6 @@ package com.gitsearch.gitsearch;
 
 import java.util.List;
 
-record RepositoryResponse(String repositoryName, String ownerLogin, List<BranchResponse> branches) {
-}
-
-record BranchResponse(String name, String lastCommitSha) {
-}
-
 class NotFoundException extends RuntimeException {
   private final int status;
   private final String message;
@@ -25,6 +19,15 @@ class NotFoundException extends RuntimeException {
   public String message() {
     return message;
   }
+}
+
+record ErrorResponse(int status, String message) {
+}
+
+record RepositoryResponse(String repositoryName, String ownerLogin, List<BranchResponse> branches) {
+}
+
+record BranchResponse(String name, String lastCommitSha) {
 }
 
 record GithubRepo(String name, GithubOwner owner, boolean fork) {
