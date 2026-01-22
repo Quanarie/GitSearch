@@ -133,4 +133,25 @@ class GitsearchIntegrationTest {
         assertThat(errorResponse.status()).isEqualTo(404);
         assertThat(errorResponse.message()).isNotBlank();
     }
+
+    @Test
+    void shouldReturnEmptyListWhenUserHasNoRepositories() {
+        // --- GIVEN ---
+        stubFor(get(urlPathEqualTo("/users/" + USERNAME + "/repos"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)
+                        .withBody("[]")));
+
+        // --- WHEN & THEN ---
+        var result = restTestClient.get()
+                .uri("/api/repos/" + USERNAME)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(new org.springframework.core.ParameterizedTypeReference<List<RepositoryResponse>>() {
+                })
+                .returnResult();
+
+        assertThat(result.getResponseBody()).isNotNull().isEmpty();
+    }
 }
