@@ -8,7 +8,7 @@ import org.springframework.web.client.RestClient;
 import java.util.List;
 
 @Component
-class GitsearchClient {
+final class GitsearchClient {
 
   private final RestClient restClient;
 

@@ -2,21 +2,21 @@ package com.gitsearch.gitsearch;
 
 import java.util.List;
 
-class NotFoundException extends RuntimeException {
+final class NotFoundException extends RuntimeException {
   private final int status;
   private final String message;
 
-  public NotFoundException(int status, String message) {
+  NotFoundException(int status, String message) {
     super(message);
     this.status = status;
     this.message = message;
   }
 
-  public int status() {
+  int status() {
     return status;
   }
 
-  public String message() {
+  String message() {
     return message;
   }
 }

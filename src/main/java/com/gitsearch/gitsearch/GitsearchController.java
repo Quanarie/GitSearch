@@ -10,7 +10,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api")
-public class GitsearchController {
+public final class GitsearchController {
 
   private final GitsearchService githubService;
 

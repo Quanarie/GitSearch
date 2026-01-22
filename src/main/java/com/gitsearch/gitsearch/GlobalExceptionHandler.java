@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice
-class GlobalExceptionHandler {
+public final class GlobalExceptionHandler {
 
   @ExceptionHandler(NotFoundException.class)
   ResponseEntity<ErrorResponse> handleNotFound(NotFoundException ex) {
